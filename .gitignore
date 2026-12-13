@@ -1,0 +1,13 @@
+__pycache__/
+*.py[cod]
+*.csv
+*.csv.*
+*.parquet
+*.gz
+*.zip
+*.txt
+*.json
+*.id
+.env*
+.DS_Store
+!examples/fictional.csv
