@@ -17,6 +17,7 @@ from pathlib import Path
 
 REQUIRED = ("ResourceId", "ChargePeriodStart", "ChargePeriodEnd", "ChargeCategory",
             "ChargeClass", "BillingCurrency", "BilledCost")
+ALLOCATION_FIELD = "x_CostAllocationRuleName"
 DAY = timedelta(days=1)
 EXAMPLE = Path(__file__).resolve().parent / "examples" / "fictional.csv"
 EXAMPLE_ID = "/subscriptions/example/resourceGroups/demo/providers/Microsoft.Compute/virtualMachines/review"
@@ -80,6 +81,9 @@ class Review:
     included: int
     excluded: int
     negative: int
+    allocation_rows: int = 0
+    unclassified_rows: int = 0
+    allocations_excluded: bool = False
 
 
 def digest(stream) -> bytes:
@@ -89,7 +93,7 @@ def digest(stream) -> bytes:
     return fingerprint.digest()
 
 
-def selected_rows(files: list[Path], target: str):
+def selected_rows(files: list[Path], target: str, require_rule: bool = False):
     """Read one file at a time. Identical files are rejected, even if renamed."""
     seen = set()
     key = target.strip().casefold()
@@ -111,6 +115,9 @@ def selected_rows(files: list[Path], target: str):
             missing = [name for name in REQUIRED if name not in columns]
             if missing:
                 raise Incomplete("Missing FOCUS columns — " + ", ".join(missing))
+            rule_index = columns.index(ALLOCATION_FIELD) if ALLOCATION_FIELD in columns else None
+            if require_rule and rule_index is None:
+                raise Incomplete(f"Excluding allocations requires {ALLOCATION_FIELD} in every part.")
             positions = [columns.index(name) for name in REQUIRED]
             for row in rows:
                 if not row:
@@ -118,18 +125,22 @@ def selected_rows(files: list[Path], target: str):
                 if len(row) != len(columns):
                     raise Incomplete("A CSV row does not match its header. Check file integrity.")
                 if row[positions[0]].strip().casefold() == key:
-                    yield tuple(row[i].strip() for i in positions[1:])
+                    # None means the field is absent. Empty means this row has no rule.
+                    marker = None if rule_index is None else bool(row[rule_index].strip())
+                    yield tuple(row[i].strip() for i in positions[1:]) + (marker,)
 
 
-def compare(files: list[Path], target: str, change: date, days: int = 7) -> Review:
+def compare(files: list[Path], target: str, change: date, days: int = 7,
+            *, exclude_allocations: bool = False) -> Review:
     window = Window.create(change, days)
     requested = set(window.before + window.after)
     daily: dict[date, Decimal] = defaultdict(Decimal)
     currencies = set()
-    included = excluded = negative = 0
+    included = excluded = negative = allocated = unclassified = 0
     with localcontext() as context:
         context.prec = 60
-        for start, end, category, correction, currency, amount in selected_rows(files, target):
+        rows = selected_rows(files, target, require_rule=exclude_allocations)
+        for start, end, category, correction, currency, amount, marker in rows:
             if category != "Usage" or correction:
                 excluded += 1
                 continue
@@ -144,6 +155,12 @@ def compare(files: list[Path], target: str, change: date, days: int = 7) -> Revi
             if len(currencies) > 1:
                 raise Incomplete("Mixed billing currencies. Choose one consistent export scope.")
             charge = number(amount)
+            if marker is None:
+                unclassified += 1
+            elif marker:
+                allocated += 1
+                if exclude_allocations:
+                    continue
             daily[start_day] += charge
             included += 1
             negative += int(charge < 0)
@@ -151,12 +168,13 @@ def compare(files: list[Path], target: str, change: date, days: int = 7) -> Revi
         if missing:
             which = ", ".join(d.isoformat() for d in missing[:6])
             suffix = " …" if len(missing) > 6 else ""
-            raise Incomplete(f"Missing usage on {len(missing)} day(s) — {which}{suffix}. "
+            basis = " after removing allocations" if exclude_allocations else ""
+            raise Incomplete(f"Missing usage{basis} on {len(missing)} day(s) — {which}{suffix}. "
                              "Check the ID, scope and export parts. Missing days are unknown.")
         before = sum((daily[d] for d in window.before), Decimal(0))
         after = sum((daily[d] for d in window.after), Decimal(0))
         return Review(window, currencies.pop(), before, after, after - before,
-                      included, excluded, negative)
+                      included, excluded, negative, allocated, unclassified, exclude_allocations)
 
 
 def show(value: Decimal) -> str:
@@ -179,6 +197,16 @@ def report(review: Review, example: bool = False) -> str:
         f"Usage present on {len(w.before) * 2} requested days. {review.included} included rows.",
         f"Non-usage or corrected rows skipped for this resource across all dates: {review.excluded}.",
     ]
+    row_unit = "row" if review.allocation_rows == 1 else "rows"
+    if review.allocations_excluded:
+        lines.append(f"Excluded {review.allocation_rows} {row_unit} marked by {ALLOCATION_FIELD}, either sign.")
+    elif review.allocation_rows:
+        lines.append(f"Included {review.allocation_rows} usage {row_unit} marked by {ALLOCATION_FIELD}.")
+        lines.append("To compare usage before internal allocation, rerun with --exclude-allocations.")
+    if review.unclassified_rows:
+        unit = "row" if review.unclassified_rows == 1 else "rows"
+        lines.append(f"Allocation status unknown for {review.unclassified_rows} usage {unit} "
+                     f"(no {ALLOCATION_FIELD} column).")
     if review.negative:
         lines.append(f"Review {review.negative} negative usage row(s) before interpreting the change.")
     lines += [
@@ -196,10 +224,14 @@ def main(argv=None) -> int:
     parser.add_argument("--days", help="Days on each side, 1 to 90. Default 7.")
     parser.add_argument("--resource-file", type=Path, help="Local text file holding one ID. Otherwise prompt.")
     parser.add_argument("--example", action="store_true", help="Run the supplied fictional example.")
+    parser.add_argument("--exclude-allocations", action="store_true",
+                        help="Omit usage marked by x_CostAllocationRuleName on both sides. "
+                             "Requires the column in every CSV part.")
     args = parser.parse_args(argv)
     try:
         if args.example:
-            if any(x is not None for x in [args.change, args.days, args.resource_file]) or args.files:
+            if args.exclude_allocations or args.files or any(
+                    x is not None for x in [args.change, args.days, args.resource_file]):
                 raise Incomplete("Run --example by itself to use only fictional data.")
             result = compare([EXAMPLE], EXAMPLE_ID, date(2026, 6, 8))
         else:
@@ -220,7 +252,7 @@ def main(argv=None) -> int:
                     target = getpass.getpass("Paste Azure resource ID (hidden): ")
             else:
                 raise Incomplete("Use --resource-file when there is no interactive terminal.")
-            result = compare(args.files, target, change, n)
+            result = compare(args.files, target, change, n, exclude_allocations=args.exclude_allocations)
     except Incomplete as error:
         print("Comparison unavailable.", error, file=sys.stderr)
         return 2

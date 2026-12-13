@@ -43,6 +43,87 @@ class ComparisonTests(unittest.TestCase):
         self.assertNotIn(self.target, result)
         self.assertIn("Change     2026-06-08 UTC excluded", result)
 
+    def allocated_file(self, additions=(), rows=None, name="allocation.csv"):
+        raw = self.rows if rows is None else rows
+        marked = [[*r, ""] for r in raw]
+        for index, charge, rule in additions:
+            marked.append([*self.rows[index][:-1], str(charge), rule])
+        return self.write(marked, [*self.columns, bc.ALLOCATION_FIELD], name)
+
+    def test_allocation_pair_cancels_and_unmarked_negative_stays(self):
+        path = self.allocated_file([(0, "-12", "Private, A"), (0, "12", "Private, A"),
+                                    (8, "-1.23", "  "), (7, "998", "Other")])
+        signed = self.review([path])
+        filtered = bc.compare([path], self.target, self.change, exclude_allocations=True)
+        self.assertEqual((signed.before, signed.after, signed.delta),
+                         (84, Decimal("33.77"), Decimal("-50.23")))
+        self.assertEqual(signed.delta, filtered.delta)
+        self.assertEqual((signed.allocation_rows, signed.negative, signed.included), (2, 2, 17))
+        self.assertEqual((filtered.allocation_rows, filtered.negative, filtered.included), (2, 1, 15))
+        self.assertEqual(signed.unclassified_rows, 0)
+        self.assertIn("Included 2 usage rows marked", bc.report(signed))
+        self.assertIn("Excluded 2 rows marked", bc.report(filtered))
+        for result in (signed, filtered):
+            self.assertNotIn("Private", bc.report(result))
+            self.assertNotIn(self.target, bc.report(result))
+
+    def test_only_one_side_of_an_allocation_changes_totals(self):
+        # A limited export can contain only the recipient or only the source.
+        for value in ("-5", "5"):
+            path = self.allocated_file([(11, value, "Rule")])
+            original = self.review([path])
+            self.assertEqual(original.after, 35 + Decimal(value))
+            result = bc.compare([path], self.target, self.change, exclude_allocations=True)
+            self.assertEqual(result.delta, -49)
+            self.assertEqual(result.included, 14)
+
+    def test_coverage_is_checked_after_removing_allocation_rows(self):
+        f = self.allocated_file([(0, "12", "Office")], rows=self.rows[1:])
+        self.assertEqual(self.review([f]).delta, -49)
+        with self.assertRaisesRegex(bc.Incomplete, "after removing allocations.*2026-06-01"):
+            bc.compare([f], self.target, self.change, exclude_allocations=True)
+
+    def test_every_part_must_identify_allocations_if_requested(self):
+        first = self.allocated_file(rows=self.rows[:7])
+        last = self.write(self.rows[8:], name="no-marker.csv")
+        for files in ([first, last], [last, first]):
+            value = self.review(files)
+            self.assertEqual((value.delta, value.unclassified_rows), (-49, 7))
+            self.assertIn("unknown for 7", bc.report(value))
+            with self.assertRaisesRegex(bc.Incomplete, "x_CostAllocationRuleName in every part"):
+                bc.compare(files, self.target, self.change, exclude_allocations=True)
+        blank = self.write([], name="no-data.csv")
+        with self.assertRaisesRegex(bc.Incomplete, "every part"):
+            bc.compare([self.allocated_file(), blank], self.target, self.change, exclude_allocations=True)
+
+    def test_filter_skips_other_resources_corrections_and_the_change_date(self):
+        corrected = [*self.rows[3]]
+        corrected[4] = "Correction"
+        rows = [["", *r] for r in self.rows] + [
+            ["rule", self.target + "2", *self.rows[0][1:]],
+            ["rule", *corrected],
+            ["rule", *self.rows[7]],
+        ]
+        path = self.write(rows, [bc.ALLOCATION_FIELD, *self.columns])
+        result = bc.compare([path], self.target, self.change, exclude_allocations=True)
+        self.assertEqual((result.delta, result.allocation_rows, result.excluded), (-49, 0, 1))
+
+    def test_allocation_switch_is_explicit_and_private(self):
+        identity = self.folder / "id.txt"
+        identity.write_text(self.target, encoding="utf-8")
+        path = self.allocated_file([(0, "4", "Private source")])
+        out, err = io.StringIO(), io.StringIO()
+        with redirect_stdout(out), redirect_stderr(err):
+            code = bc.main(["--exclude-allocations", "--change", self.change.isoformat(),
+                            "--resource-file", str(identity), str(path)])
+        self.assertEqual(code, 0)
+        self.assertIn("Excluded 1 row marked", out.getvalue())
+        self.assertNotIn("Private", out.getvalue())
+        self.assertNotIn(self.target, out.getvalue())
+        with redirect_stderr(err):
+            self.assertEqual(bc.main(["--example", "--exclude-allocations"]), 2)
+
+
     def test_change_day_can_be_absent(self):
         self.rows.pop(7)
         self.assertEqual(self.review().delta, -49)

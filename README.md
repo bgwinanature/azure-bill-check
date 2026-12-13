@@ -26,12 +26,18 @@ python3 bill_check.py --change 2026-06-08 /path/to/part1.csv /path/to/part2.csv
 
 For a noninteractive terminal, pass `--resource-file /path/to/id.txt` with a local text file containing one ID. Your files stay on your computer. The script prints dates, amounts, a currency and row counts. Treat that output as confidential. Keep real exports, screenshots, resource IDs and reports out of issues and pull requests.
 
+## Does the export include internal allocations?
+
+The default comparison keeps signed usage. If the export includes `x_CostAllocationRuleName`, the report identifies marked rows. To inspect the underlying usage, add `--exclude-allocations`. This removes both signs of marked rows, requires the field in every input part and checks daily coverage again.
+
+In [one reproducible Microsoft sample](ALLOCATION.md), dropping only negative entries doubled the apparent increase from $2.66 to $5.33. The two views can differ when a scope contains one side of a transfer.
+
 ## Read the result
 
 | Question | How the tool handles it |
 | --- | --- |
 | What is compared? | Sum of `BilledCost` in the original `BillingCurrency` for the same full `ResourceId`, matched without regard to case. The signed difference is after minus before. |
-| Which rows count? | `ChargeCategory` must be `Usage` and `ChargeClass` must be empty. The report counts skipped non-usage and correction rows for this resource across the input. Negative usage is included and flagged for review. |
+| Which rows count? | `ChargeCategory` must be `Usage` and `ChargeClass` must be empty. The report counts skipped non-usage and correction rows for this resource across the input. By default, negative usage is included and flagged for review. |
 | Which days count? | Each included period must run from UTC midnight inclusive in `ChargePeriodStart` to the following UTC midnight exclusive in `ChargePeriodEnd`. The change date stays out. Use a multiple of seven to balance weekdays. |
 | What if a day has no row? | The comparison stops with exit code 2. A gap could be a legitimate shutdown or an incomplete export. A recorded zero counts. Inventing a zero can manufacture a decrease. |
 | Can I combine exports? | Identical files and mixed currencies in the selected windows are rejected. Different files can still overlap or omit meters. Verify that each expected part appears once. |
@@ -41,10 +47,10 @@ Record the result with the [one-page Azure bill review worksheet (fillable PDF)]
 
 ## Validation and scope
 
-Run `python3 -m unittest -v`. The fixtures use invented data and only the seven columns needed by the tool. We also checked a VM in Microsoft's [public FOCUS 1.0 example](https://github.com/microsoft/finops-toolkit/blob/e4fdcd8c03f7de127ecccc71f62a1659590ad7db/src/open-data/dataset-examples/EA-Cost-FOCUS_1.0.csv) against an independent calculation. This supports daily Azure FOCUS CSVs of that shape. It does not validate an entire FOCUS dataset or infer whether every meter is present.
+Run `python3 -m unittest -v`. The unit tests use invented data with seven required columns and an optional allocation marker. We checked a virtual machine scale set in Microsoft's [public FOCUS 1.0 example](https://github.com/microsoft/finops-toolkit/blob/e4fdcd8c03f7de127ecccc71f62a1659590ad7db/src/open-data/dataset-examples/EA-Cost-FOCUS_1.0.csv) against an independent calculation. This supports daily Azure FOCUS CSVs of that shape. It does not validate an entire FOCUS dataset or infer whether every meter is present.
 
 ## When several people own the review
 
-[Try the sample VM review in FinOps Beacon](https://finopsbeacon.com/demo?finding=vm&funnel=azure&utm_source=github&utm_medium=referral&utm_campaign=assessment_202612&utm_content=bill_check#workspace) to see how a team can document a decision. It uses fictional data and needs no login. If you still need to find a candidate, use the [free inventory assessment](https://finopsbeacon.com/azure-cost-optimization-assessment?utm_source=github&utm_medium=referral&utm_campaign=assessment_202612&utm_content=bill_check).
+[Try the sample VM review in FinOps Beacon](https://finopsbeacon.com/demo?finding=vm&funnel=azure&utm_source=github&utm_medium=referral&utm_campaign=assessment_202612&utm_content=bill_check#workspace) to see how a team can document a decision. It uses fictional data and needs no login. The [37-second walkthrough](https://finopsbeacon.com/azure-vm-resize?utm_source=github&utm_medium=referral&utm_campaign=assessment_202612&utm_content=walkthrough) follows a fictional resize through the invoice review. If you still need to find a candidate, use the [free inventory assessment](https://finopsbeacon.com/azure-cost-optimization-assessment?utm_source=github&utm_medium=referral&utm_campaign=assessment_202612&utm_content=bill_check).
 
 FinOps Beacon publishes this independent MIT-licensed utility and offers a separate paid Azure workspace. This utility works on its own and sends no telemetry. This is an independent community project.
