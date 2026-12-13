@@ -1,0 +1,48 @@
+// Fictional example. No tables or cloud data needed. Run this file as one query.
+// First leave omitDay at 0, then set it to 12 and rerun to see a missing date.
+let omitDay = 0;
+let DemoUsage = range n from 1 to 15 step 1
+    | where n != omitDay
+    | extend ChargePeriodStart = datetime(2026-06-01) + (n - 1) * 1d
+    | project ChargePeriodStart, ChargePeriodEnd = ChargePeriodStart + 1d,
+        ResourceId = '/subscriptions/example/resourceGroups/demo/providers/Microsoft.Compute/virtualMachines/review',
+        ChargeCategory = 'Usage', ChargeClass = '', BillingCurrency = 'USD',
+        BilledCost = case(n < 8, 12.0, n == 8, 9.5, 5.0), x_CostAllocationRuleName = '';
+// Use the separate finops-hubs.kql file for your own Hub database.
+let resource = '/subscriptions/example/resourceGroups/demo/providers/Microsoft.Compute/virtualMachines/review';
+let changed = datetime(2026-06-08);
+let currency = 'USD';
+let effective = startofday(changed);
+DemoUsage
+| where ChargePeriodStart >= effective - 7d and ChargePeriodStart < effective + 8d
+| where ResourceId =~ resource and resource startswith '/subscriptions/'
+| where ChargeCategory == 'Usage' and isempty(ChargeClass)
+| extend Day = startofday(ChargePeriodStart)
+// Keep both signs and count actual rows separately from calendar dates.
+| project Day, Line = 1, BilledCost,
+    BadPeriod = ChargePeriodStart != Day or isnull(ChargePeriodEnd) or ChargePeriodEnd != Day + 1d,
+    BadMoney = isempty(BillingCurrency) or BillingCurrency != currency or isnull(BilledCost) or not(isfinite(BilledCost)),
+    Allocated = isnotempty(x_CostAllocationRuleName), Negative = BilledCost < 0
+| union (range n from -7 to 7 step 1
+    | project Day = effective + n * 1d, Line = 0, BilledCost = real(null),
+        BadPeriod = false, BadMoney = false, Allocated = false, Negative = false)
+| where Day != effective
+| summarize Lines = sum(Line), Amount = sum(BilledCost),
+    Periods = countif(BadPeriod), Money = countif(BadMoney),
+    Allocations = countif(Allocated), Negatives = countif(Negative)
+    by Day
+| summarize DaysBefore = countif(Day < effective and Lines > 0), DaysAfter = countif(Day > effective and Lines > 0),
+    MissingDates = make_set_if(format_datetime(Day, 'yyyy-MM-dd'), Lines == 0),
+    FirstWeek = sum(iff(Day < effective, Amount, 0.0)), SecondWeek = sum(iff(Day > effective, Amount, 0.0)),
+    UsageRows = sum(Lines), InvalidPeriods = sum(Periods), InvalidAmounts = sum(Money),
+    AllocationRows = sum(Allocations), NegativeRows = sum(Negatives)
+| extend Status = case(
+    InvalidPeriods > 0, 'Check UTC periods',
+    InvalidAmounts > 0 or not(isfinite(SecondWeek - FirstWeek)), 'Check currency or cost',
+    DaysBefore != 7 or DaysAfter != 7, 'Check missing days',
+    'Compare')
+| project Status, ChangeDate = effective, Currency = currency, DaysBefore, DaysAfter,
+    Before = iff(Status == 'Compare', FirstWeek, real(null)),
+    After = iff(Status == 'Compare', SecondWeek, real(null)),
+    Difference = iff(Status == 'Compare', SecondWeek - FirstWeek, real(null)),
+    UsageRows, AllocationRows, NegativeRows, MissingDates, InvalidPeriods, InvalidAmounts

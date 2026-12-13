@@ -4,6 +4,8 @@ Did a VM resize show up on the bill? Compare daily usage charges for one Azure r
 
 ![Fictional example. Seven days of usage charges total 84 USD before the resize and 35 USD after. The change day is excluded.](example.png)
 
+**Already using Microsoft FinOps hubs?** [Run the KQL comparison in the Hub database](HUBS.md) or [try the standalone query](examples/finops-hubs-demo.kql). It lists missing UTC dates and withholds both totals if the weeks cannot be compared.
+
 ## Try it in a minute
 
 Download the [source ZIP](https://github.com/bgwinanature/azure-bill-check/archive/refs/heads/main.zip), extract it and open a terminal in that folder. Inspect the single script before running it. Use Python 3.9 or later. On Windows, substitute `py` for `python3`.
@@ -54,4 +56,4 @@ Run `python3 -m unittest -v`. The unit tests use invented data with seven requir
 
 [Try the sample VM review in FinOps Beacon](https://finopsbeacon.com/demo?finding=vm&funnel=azure&utm_source=github&utm_medium=referral&utm_campaign=assessment_202612&utm_content=bill_check#workspace) to see how a team can document a decision. It uses fictional data and needs no login. The [37-second walkthrough](https://finopsbeacon.com/azure-vm-resize?utm_source=github&utm_medium=referral&utm_campaign=assessment_202612&utm_content=walkthrough) follows a fictional resize through the invoice review. If you still need to find a candidate, use the [free inventory assessment](https://finopsbeacon.com/azure-cost-optimization-assessment?utm_source=github&utm_medium=referral&utm_campaign=assessment_202612&utm_content=bill_check).
 
-FinOps Beacon publishes this independent MIT-licensed utility and offers a separate paid Azure workspace. This utility works on its own and sends no telemetry. This is an independent community project.
+FinOps Beacon publishes this independent MIT-licensed utility and offers a separate paid Azure workspace. Neither option sends usage or identifiers to FinOps Beacon. This is an independent community project.
