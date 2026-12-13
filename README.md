@@ -37,7 +37,7 @@ For a noninteractive terminal, pass `--resource-file /path/to/id.txt` with a loc
 | Can I combine exports? | Identical files and mixed currencies in the selected windows are rejected. Different files can still overlap or omit meters. Verify that each expected part appears once. |
 | Is it an invoice total? | Only usage assigned to the selected ID is included. Separate disks, network services, purchases, commitment coverage, taxes, credits and corrections can change the total owed. Review the full invoice and any commitment allocation separately. |
 
-Use the result to write a review note with the effective date, the two windows, the observed difference, any competing explanation and the person who will check the final invoice. For a VM that disappeared from the usage export, check its state, retained disks and billing detail before drawing a conclusion.
+Record the result with the [one-page Azure bill review worksheet (fillable PDF)](https://finopsbeacon.com/azure-bill-review.pdf). Save a local copy, identify the resource by an alias and name the person who will check the invoice. The form has no submission action. If a day is missing, leave the affected total and difference blank. For a VM that disappeared from the usage export, check its state, retained disks and billing detail before drawing a conclusion.
 
 ## Validation and scope
 
