@@ -22,7 +22,9 @@ DAY = timedelta(days=1)
 EXAMPLE = Path(__file__).resolve().parent / "examples" / "fictional.csv"
 EXAMPLE_ID = "/subscriptions/example/resourceGroups/demo/providers/Microsoft.Compute/virtualMachines/review"
 UTC_MIDNIGHT = re.compile(r"(\d{4}-\d{2}-\d{2})T00:00(?::00(?:\.0{1,9})?)?(?:Z|\+00:00)")
-AMOUNT = re.compile(r"[+-]?(?:\d{1,18}(?:\.\d{1,18})?|\.\d{1,18})")
+# Some Azure usage rows have more than 18 fractional digits. Keep the
+# original limit on whole digits and enough headroom for exact summation.
+AMOUNT = re.compile(r"[+-]?(?:\d{1,18}(?:\.\d{1,24})?|\.\d{1,24})")
 
 
 class Incomplete(ValueError):
@@ -47,7 +49,7 @@ def midnight(text: str) -> date:
 
 def number(text: str) -> Decimal:
     if not text.isascii() or not AMOUNT.fullmatch(text):
-        raise Incomplete("Expected a plain numeric BilledCost with at most 18 decimal places.")
+        raise Incomplete("Expected a plain numeric BilledCost with at most 18 whole and 24 fractional digits.")
     return Decimal(text)
 
 

@@ -30,13 +30,14 @@ For a noninteractive terminal, pass `--resource-file /path/to/id.txt` with a loc
 
 The default comparison keeps signed usage. If the export includes `x_CostAllocationRuleName`, the report identifies marked rows. To inspect the underlying usage, add `--exclude-allocations`. This removes both signs of marked rows, requires the field in every input part and checks daily coverage again.
 
-In [one reproducible Microsoft sample](ALLOCATION.md), dropping only negative entries doubled the apparent increase from $2.66 to $5.33. The two views can differ when a scope contains one side of a transfer.
+In [one public Microsoft sample](ALLOCATION.md), dropping only negative entries doubled a scale set’s apparent increase from $2.66 to $5.33. A [second check across 578 resources](ALLOCATION.md#a-second-check-across-578-resources) shows which weekly totals changed. A narrower scope can contain only one side of a transfer.
 
 ## Read the result
 
 | Question | How the tool handles it |
 | --- | --- |
 | What is compared? | Sum of `BilledCost` in the original `BillingCurrency` for the same full `ResourceId`, matched without regard to case. The signed difference is after minus before. |
+| What precision is supported? | Plain decimals with up to 18 whole and 24 fractional digits. Version 1.1.1 accepts the high-precision values in the Microsoft example. Older releases rejected rows with more than 18 fractional digits. |
 | Which rows count? | `ChargeCategory` must be `Usage` and `ChargeClass` must be empty. The report counts skipped non-usage and correction rows for this resource across the input. By default, negative usage is included and flagged for review. |
 | Which days count? | Each included period must run from UTC midnight inclusive in `ChargePeriodStart` to the following UTC midnight exclusive in `ChargePeriodEnd`. The change date stays out. Use a multiple of seven to balance weekdays. |
 | What if a day has no row? | The comparison stops with exit code 2. A gap could be a legitimate shutdown or an incomplete export. A recorded zero counts. Inventing a zero can manufacture a decrease. |
@@ -47,7 +48,7 @@ Record the result with the [one-page Azure bill review worksheet (fillable PDF)]
 
 ## Validation and scope
 
-Run `python3 -m unittest -v`. The unit tests use invented data with seven required columns and an optional allocation marker. We checked a virtual machine scale set in Microsoft's [public FOCUS 1.0 example](https://github.com/microsoft/finops-toolkit/blob/e4fdcd8c03f7de127ecccc71f62a1659590ad7db/src/open-data/dataset-examples/EA-Cost-FOCUS_1.0.csv) against an independent calculation. This supports daily Azure FOCUS CSVs of that shape. It does not validate an entire FOCUS dataset or infer whether every meter is present.
+Run `python3 -m unittest -v`. The unit tests use invented data with seven required columns and an optional allocation marker. We checked both modes against independent fixed-point SQL totals for 578 IDs covering both weeks in Microsoft's [public FOCUS 1.0 example](https://github.com/microsoft/finops-toolkit/blob/e4fdcd8c03f7de127ecccc71f62a1659590ad7db/src/open-data/dataset-examples/EA-Cost-FOCUS_1.0.csv) against an independent calculation. This supports daily Azure FOCUS CSVs of that shape. It does not validate an entire FOCUS dataset or infer whether every meter is present.
 
 ## When several people own the review
 

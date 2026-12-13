@@ -36,6 +36,33 @@ python3 replay_toolkit.py /path/to/EA-Cost-FOCUS_1.0.csv
 
 [The replay script](replay_toolkit.py) checks the SHA-256 from the public Git LFS record. It accepts only that file, performs an independent decimal sum, then checks both comparison modes against the result. It uses the Python standard library and prints no resource ID. It does not download anything.
 
+## A second check across 578 resources
+
+Does the filter matter beyond one scale set? In this public sample, dropping negative entries doubled the reported weekly total for the group with internal allocations. The group without allocation rows had no change from filtering. This is a reporting test. It says nothing about how often the error occurs, what an actual customer owes or what a team could save.
+
+![Microsoft’s public example, June 9–15. For 406 resources with allocation entries, signed usage was $2,154.59. Removing 14,887 negative entries raised the reported amount to $4,309.18.](allocation.png)
+
+| Group and treatment | June 1–7, 2024 | June 9–15, 2024 |
+| --- | ---: | ---: |
+| 406 IDs with allocation rows, signed usage | $2,153.02 | $2,154.59 |
+| Same IDs, remove every row with an allocation rule | $2,153.02 | $2,154.59 |
+| Same IDs, drop only negative rows | $4,306.05 | $4,309.18 |
+| 172 IDs without allocation rows, any of these views | $11,172.84 | $11,173.93 |
+
+These are weekly totals in USD. All sums use the original decimal amounts before rounding. This explains why doubling a displayed amount can differ by a cent.
+
+**What the file shows.** On June 9–15 the first group has 45,940 usage rows. Removing 14,887 negative transfers leaves the positive transfers and the underlying usage. For these particular IDs, each group of transfers offsets fully within the selected scope. Of the 406, 393 have a nonzero total in at least one week. A partial export or a different allocation policy can give a different result.
+
+**Selection.** Keep daily USD usage with a blank charge class and a resource ID starting with `/subscriptions/`. Match IDs without regard to case. Of 637 IDs in the two windows, 59 lack at least one day of underlying usage and are left out. Retain each ID with at least one row without a rule for every one of the 14 UTC dates. Group those 578 IDs by whether any usage row has a nonblank `x_CostAllocationRuleName`. June 8 is outside both windows.
+
+**Try it.** Use the same checksum-verified public file linked above. This second script reports aggregate counts and exact values. It refuses other files and makes no network calls.
+
+```sh
+python3 allocation_study.py /path/to/EA-Cost-FOCUS_1.0.csv
+```
+
+If you maintain a billing report, try this as a regression check. A filter that changes the second week from $2,154.59 to $4,309.18 has lost one side of a transfer. Before changing your report, confirm whether it needs to show allocated team charges or original usage.
+
 ## Check an authorized export
 
 Use the [ordinary comparison steps](README.md#check-a-real-change) with your own change date. Run the same command a second time with `--exclude-allocations` to remove rows with nonblank allocation rule names.

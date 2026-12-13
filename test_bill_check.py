@@ -8,6 +8,7 @@ from decimal import Decimal
 from pathlib import Path
 
 import bill_check as bc
+import allocation_study as study
 
 
 class ComparisonTests(unittest.TestCase):
@@ -174,11 +175,54 @@ class ComparisonTests(unittest.TestCase):
         self.assertEqual(self.review([two, one]).delta, -49)
         self.rejected("Duplicate", [one, two, copy])
 
+    def test_keep_long_fractional_usage_and_equal_transfers(self):
+        # The public Microsoft sample includes up to 23 fractional digits.
+        small = "0.00000017933547499999999"
+        self.rows[0][-1] = small
+        path = self.allocated_file([(0, "-" + small, "Move"), (0, small, "Move")])
+        for exclude in (False, True):
+            rv = bc.compare([path], self.target, self.change, exclude_allocations=exclude)
+            self.assertEqual(rv.before, Decimal("72.00000017933547499999999"))
+            self.assertEqual(rv.delta, Decimal("-37.00000017933547499999999"))
+            self.assertIn("-37.00000017933547499999999", bc.report(rv))
+
+    def test_dont_lose_final_digit_at_large_magnitudes(self):
+        a = "987654321012345678.000000000000000000000001"
+        b = "987654321012345678.000000000000000000000002"
+        for row in self.rows:
+            row[-1] = "0"
+        self.rows[0][-1], self.rows[8][-1] = a, b
+        rv = self.review()
+        self.assertEqual(rv.delta, Decimal("0.000000000000000000000001"))
+        self.assertIn("0.000000000000000000000001  (higher)", bc.report(rv))
+        self.assertEqual(bc.number("-." + "5" * 24), Decimal("-0." + "5" * 24))
+
     def test_bad_money(self):
-        for cell in ["", "1.23 USD", "NaN", "-Infinity", "1,234", "1e199", "–", "=1+1", "0." + "1" * 19]:
+        for cell in ["", "1.23 USD", "NaN", "-Infinity", "1,234", "1e199", "–", "=1+1",
+                     "0." + "1" * 25, "." + "9" * 25, "1" * 19, "1" * 19 + ".01", "１.２３"]:
             with self.subTest(cell=cell):
                 self.rows[2][-1] = cell
                 self.rejected("numeric")
+
+    def test_population_keeps_unallocated_days_and_does_not_invent_transfers(self):
+        def generate():
+            for prefix in ("A", "B", "C"):
+                for i, original in enumerate(self.rows):
+                    rec = dict(zip(self.columns, original))
+                    rec["ResourceId"] = "/subscriptions/" + (prefix.lower() if i < 8 else prefix)
+                    rec[bc.ALLOCATION_FIELD] = ""
+                    if prefix == "B" and i == 1:
+                        rec[bc.ALLOCATION_FIELD] = "Only allocation present this day"
+                    yield rec
+                    if prefix == "A" and i == 8:
+                        yield dict(rec, BilledCost="-2", x_CostAllocationRuleName="One side only")
+        n, with_rule, other = study.collect(generate(), self.change)
+        self.assertEqual((n, len(with_rule), len(other)), (3, 1, 1))
+        self.assertEqual(study.totals(with_rule, "signed"), (84, 33))
+        self.assertEqual(study.totals(with_rule, "original"), (84, 35))
+        self.assertEqual(study.totals(with_rule, "nonnegative"), (84, 35))
+        self.assertEqual(with_rule[0].negatives, [0, 1])
+        self.assertEqual(other[0].rows, [7, 7])
 
     def test_mixed_or_invalid_currency(self):
         self.rows[8][-2] = "EUR"
