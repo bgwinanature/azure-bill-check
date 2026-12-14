@@ -34,6 +34,8 @@ For a noninteractive terminal, pass `--resource-file /path/to/id.txt` with a loc
 
 ## Does the export include internal allocations?
 
+[Try four rows in your browser](ALLOCATION.md#try-it-with-four-rows). See how hiding a transfer turns a $3 decrease into a $3 increase. All four rows are fictional.
+
 The default comparison keeps signed usage. If the export includes `x_CostAllocationRuleName`, the report identifies marked rows. To inspect the underlying usage, add `--exclude-allocations`. This removes both signs of marked rows, requires the field in every input part and checks daily coverage again.
 
 In [one public Microsoft sample](ALLOCATION.md), dropping only negative entries doubled a scale set’s apparent increase from $2.66 to $5.33. A [second check across 578 resources](ALLOCATION.md#a-second-check-across-578-resources) shows which weekly totals changed. A narrower scope can contain only one side of a transfer.

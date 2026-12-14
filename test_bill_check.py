@@ -44,6 +44,25 @@ class ComparisonTests(unittest.TestCase):
         self.assertNotIn(self.target, result)
         self.assertIn("Change     2026-06-08 UTC excluded", result)
 
+    def test_four_rows_and_the_direction_of_the_change(self):
+        path = bc.EXAMPLE.with_name("transfer.csv")
+        with path.open(newline="", encoding="utf-8") as src:
+            header, *rows = list(csv.reader(src))
+        self.assertEqual(len(rows), 4)
+        for remove, count in [(False, 4), (True, 2)]:
+            review = bc.compare([path], self.target, self.change, days=1, exclude_allocations=remove)
+            self.assertEqual((review.before, review.after, review.delta), (9, 6, -3))
+            self.assertEqual((review.included, review.allocation_rows), (count, 2))
+
+        # A date can be present even though a transfer line is missing.
+        cost = header.index("BilledCost")
+        subset = self.write([row for row in rows if Decimal(row[cost]) >= 0], header)
+        one_sided = bc.compare([subset], self.target, self.change, days=1)
+        self.assertEqual((one_sided.after, one_sided.delta), (12, 3))
+        self.assertEqual(one_sided.allocation_rows, 1)
+        usage = bc.compare([subset], self.target, self.change, days=1, exclude_allocations=True)
+        self.assertEqual(usage.delta, -3)
+
     def allocated_file(self, additions=(), rows=None, name="allocation.csv"):
         raw = self.rows if rows is None else rows
         marked = [[*r, ""] for r in raw]

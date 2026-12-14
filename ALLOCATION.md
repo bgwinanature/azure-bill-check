@@ -4,6 +4,32 @@ A weekly comparison for one virtual machine scale set in Microsoft's public Azur
 
 The filter removed the negative half of the internal cost transfers while retaining the positive half. It counted the same amount twice.
 
+## Try it with four rows
+
+[Open the fictional CSV](examples/transfer.csv) in the browser. This is a small exercise with one VM, one day on each side of June 8 and one internal transfer. `ExampleTeam` is an invented label for this exercise. The columns are a subset of an export.
+
+| Day in June | Why this line appears | Platform | Apps | Both teams |
+| --- | --- | ---: | ---: | ---: |
+| 7 | Original usage | $9 | | $9 |
+| 9 | Original usage | $6 | | $6 |
+| 9 | Transfer out | −$6 | | −$6 |
+| 9 | Transfer in | | $6 | $6 |
+
+Ask the reviewer which team carries the charge on June 9 and whether the combined amount rose or fell.
+
+1. Add the three lines for June 9. Platform ends at $0 and Apps takes $6. Together they went from $9 to $6, a **$3 decrease**.
+2. Hide the negative line. The report now shows $12 for June 9 and a **$3 increase**. A single filter reversed the direction.
+3. For the underlying usage, keep only lines with a blank `x_CostAllocationRuleName`. The daily amounts are $9 and $6 again. This view cannot tell you which team picked up the charge.
+
+To check the arithmetic from the repository root, run both commands and paste the fictional ID from the CSV at each hidden prompt. The first counts four rows. The second counts two.
+
+```sh
+python3 bill_check.py --change 2026-06-08 --days 1 examples/transfer.csv
+python3 bill_check.py --change 2026-06-08 --days 1 --exclude-allocations examples/transfer.csv
+```
+
+Both comparisons report −$3. The first needs both sides of the transfer to balance. Remove just one side in a copy and compare again. The tool can detect missing days, but a day with one surviving row can still be incomplete. See [Microsoft’s explanation of allocation entries](https://learn.microsoft.com/en-us/azure/cost-management-billing/costs/allocate-costs#view-cost-allocation-in-the-downloaded-usage-details-and-in-exports-csv-files).
+
 ## See it in the rows
 
 This example uses Microsoft's [Enterprise Agreement FOCUS 1.0 sample](https://github.com/microsoft/finops-toolkit/blob/e4fdcd8c03f7de127ecccc71f62a1659590ad7db/src/open-data/dataset-examples/EA-Cost-FOCUS_1.0.csv). Choose the full resource ID in data row 20, excluding the header. Keep daily USD usage records with an empty `ChargeClass`. Compare June 1–7 with June 9–15, 2024, in UTC. June 8 is an arbitrary dividing date for this exercise. The export gives no evidence that the scale set was resized.
