@@ -18,6 +18,8 @@ The fictional resource had seven days at $12 per day and seven at $5. June 8 inc
 
 ## Check a real change
 
+[Check the Azure export version](FOCUS.md) if you are choosing between FOCUS 1.0, 1.0r2 and 1.2-preview. The 1.2-preview test uses fictional rows and Microsoft's published column names.
+
 1. Use one authorized, settled [Microsoft Cost Management FOCUS export](https://learn.microsoft.com/en-us/azure/cost-management-billing/costs/tutorial-improved-exports) in uncompressed UTF-8 CSV format. Keep it **outside this repository**. Choose all parts covering both periods with the same billing scope. Avoid overlapping snapshots. Check the export manifest for missing files.
 2. Note the UTC date the change took effect and copy the full Azure resource ID from your own environment. Use a VM that retained its ID. The tool cannot compare resources replaced under a different ID.
 3. Replace the date and file paths below. At the hidden terminal prompt, paste the ID. The example command compares June 1–7 with June 9–15. Use `--days 14` for two weeks on either side.
@@ -50,10 +52,10 @@ Record the result with the [one-page Azure bill review worksheet (fillable PDF)]
 
 ## Validation and scope
 
-Run `python3 -m unittest -v`. The unit tests use invented data with seven required columns and an optional allocation marker. We checked both modes against independent fixed-point SQL totals for 578 IDs covering both weeks in Microsoft's [public FOCUS 1.0 example](https://github.com/microsoft/finops-toolkit/blob/e4fdcd8c03f7de127ecccc71f62a1659590ad7db/src/open-data/dataset-examples/EA-Cost-FOCUS_1.0.csv) against an independent calculation. This supports daily Azure FOCUS CSVs of that shape. It does not validate an entire FOCUS dataset or infer whether every meter is present.
+Run `python3 -m unittest -v`. The unit tests use invented data with seven required columns and an optional allocation marker. We checked both modes against independent fixed-point SQL totals for 578 IDs covering both weeks in Microsoft's [public FOCUS 1.0 example](https://github.com/microsoft/finops-toolkit/blob/e4fdcd8c03f7de127ecccc71f62a1659590ad7db/src/open-data/dataset-examples/EA-Cost-FOCUS_1.0.csv). This supports daily Azure FOCUS CSVs of that shape. It does not validate an entire FOCUS dataset or infer whether every meter is present.
 
 ## When several people own the review
 
 [Try the sample VM review in FinOps Beacon](https://finopsbeacon.com/demo?finding=vm&funnel=azure&utm_source=github&utm_medium=referral&utm_campaign=assessment_202612&utm_content=bill_check#workspace) to see how a team can document a decision. It uses fictional data and needs no login. The [37-second walkthrough](https://finopsbeacon.com/azure-vm-resize?utm_source=github&utm_medium=referral&utm_campaign=assessment_202612&utm_content=walkthrough) follows a fictional resize through the invoice review. If you still need to find a candidate, use the [free inventory assessment](https://finopsbeacon.com/azure-cost-optimization-assessment?utm_source=github&utm_medium=referral&utm_campaign=assessment_202612&utm_content=bill_check).
 
-FinOps Beacon publishes this independent MIT-licensed utility and offers a separate paid Azure workspace. Neither option sends usage or identifiers to FinOps Beacon. This is an independent community project.
+FinOps Beacon publishes this independent MIT-licensed utility. The Python tool works locally and sends no usage or identifiers to FinOps Beacon. The separate paid workspace connects to Azure and processes data from subscriptions you authorize. [Review its access requirements](https://finopsbeacon.com/getting-started) before connecting.
