@@ -18,6 +18,8 @@ Exactly 672 of those rows landed halfway between two cents. Both rows in this ta
 
 The nearest even cent to $0.025 at a tie is $0.02. Rounding that same tie away from zero gives $0.03. A one-cent difference across 672 entries explains the entire gap between the two row-level methods. The other 1,685 rows also lose precision when rounded early. Each column uses its own rule throughout, with subtotals displayed to cents.
 
+[Try the two tie groups in an offline workbook](https://finopsbeacon.com/azure-cost-rounding#rounding-sheet). Change the yellow cells to try another charge, or enter zeroes in the unused rows. The workbook handles nonnegative amounts with up to three decimal places. Use the Python script below to replay the full-precision export.
+
 ## Does it matter across the sample?
 
 We used the same [two-week coverage test](ALLOCATION.md#a-second-check-across-578-resources) as the allocation study. Filter to USD usage, a blank charge class and Azure IDs beginning with `/subscriptions/`. Compare IDs without regard to case. Of 637 IDs with usage in June 1–7 or 9–15, 578 have a daily charge without a transfer rule on all 14 dates. Exclude rows marked with `x_CostAllocationRuleName` before adding. The first week controls eligibility. All figures below refer to **June 9–15** only.
