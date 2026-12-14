@@ -4,7 +4,7 @@ Did a VM resize show up on the bill? Compare daily usage charges for one Azure r
 
 ![Fictional example. Seven days of usage charges total 84 USD before the resize and 35 USD after. The change day is excluded.](example.png)
 
-**Already using Microsoft FinOps hubs?** [Run the KQL comparison in the Hub database](HUBS.md) or [try the standalone query](examples/finops-hubs-demo.kql). It lists missing UTC dates and withholds both totals if the weeks cannot be compared.
+**Already using Microsoft FinOps hubs?** [Run the KQL comparison in the Hub database](HUBS.md) or [try the standalone query](examples/finops-hubs-demo.kql). You can [check the connection using a fictional ID](HUBS.md#check-your-hub-connection-with-a-fictional-id) before entering a real one.
 
 ## Try it in a minute
 

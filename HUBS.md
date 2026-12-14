@@ -19,6 +19,23 @@ Run the entire [standalone example](examples/finops-hubs-demo.kql) in a Kusto qu
 
 June 8 is the change day. Set `omitDay` to `8` and the comparison still returns −$49. The change day belongs on the invoice and stays outside both comparison windows.
 
+## Check your Hub connection with a fictional ID
+
+If you already have permission to query a **Hub** database, run [the entire query as published](https://github.com/bgwinanature/azure-bill-check/blob/v1.2.0/finops-hubs.kql) there without changing the example ID. It still reads the Hub cost view. Usual query charges and logging may apply.
+
+With no matching data, expect one result row.
+
+| Field | Expected result |
+| --- | --- |
+| Status | Check missing days |
+| DaysBefore, DaysAfter, UsageRows | All zero |
+| MissingDates | June 1–7 and June 9–15, 2026, in any order |
+| Before, After, Difference | All blank |
+
+The one row is a **report**, even when there are zero matching charges. A table with no output rows, a function error, or a partial query failure fails this check. Seeing the expected report confirms that the query ran against your Hub. A real comparison still needs a resource with usage on both sides of the change.
+
+[Report compatibility with a hub release](https://github.com/bgwinanature/azure-bill-check/issues/1) if your policy allows. Share only the release, engine, output row count and whether the status matched. Keep IDs, logs, results and screenshots private.
+
 ## Use an existing hub
 
 1. Select the **Hub** database in Azure Data Explorer or a Fabric eventhouse where you already have permission to query costs. Check that the [FinOps hubs data model](https://learn.microsoft.com/en-us/cloud-computing/finops/toolkit/hubs/data-model) includes `Costs_v1_2()`. A storage-only hub can use the [offline CSV route](README.md#check-a-real-change) with a separate FOCUS export.
@@ -40,8 +57,8 @@ The difference is the second week minus the first. This is a usage comparison. I
 
 ## How this was checked
 
-The query targets the toolkit’s [v15 Hub function](https://github.com/microsoft/finops-toolkit/blob/4190b4c5167670c8aad016eac42e52ced3c62fe1/src/templates/finops-hub/modules/Microsoft.FinOpsHubs/Analytics/scripts/HubSetup_v1_2.kql). Microsoft’s Kusto language analyzer checked it against the required column types. We ran the comparison locally with [KustoLoco](https://www.nuget.org/packages/KustoLoco.Core/1.4.9), replacing the function call with in-memory rows. We did not connect to a live Azure cluster.
+The query targets the toolkit’s [v15 Hub function](https://github.com/microsoft/finops-toolkit/blob/4190b4c5167670c8aad016eac42e52ced3c62fe1/src/templates/finops-hub/modules/Microsoft.FinOpsHubs/Analytics/scripts/HubSetup_v1_2.kql). Microsoft’s Kusto language analyzer (12.4.1) checked the relevant definitions from the [v15 setup scripts](https://github.com/microsoft/finops-toolkit/releases/tag/v15) and query in stages. We read the three table declarations in Ingestion, analyzed the `Services()` and `Costs_v1_2()` function bodies against those types, then checked the released query against the resulting 155-column view. The analyzer inferred a 14-column result with no diagnostics. We ran the comparison locally with [KustoLoco](https://www.nuget.org/packages/KustoLoco.Core/1.4.9), replacing the function call with in-memory rows. Live Hub execution remains unverified.
 
-All 16 demo variations and 26 additional cases passed. For the [pinned public toolkit example](ALLOCATION.md#reproduce-the-result-locally), we grouped 135,108 rows into 637 inputs by resource, substituted a fictional identifier for each and used June 8, 2024 as a test cutoff. Of those inputs, 578 returned both weekly totals and 59 reported missing dates. We checked them against independent fixed-point SQL sums and a calendar. The maximum absolute amount difference was below $0.00000001. The hub uses real numbers, so retain original source decimals for invoice reconciliation.
+All 16 demo variations and 29 additional cases passed. The additional cases include an empty table, an unrelated resource and usage on the change day alone. Each of those three returned the single missing-days report shown above. For the [pinned public toolkit example](ALLOCATION.md#reproduce-the-result-locally), we grouped 135,108 rows into 637 inputs by resource, substituted a fictional identifier for each and used June 8, 2024 as a test cutoff. Of those inputs, 578 returned both weekly totals and 59 reported missing dates. We checked them against independent fixed-point SQL sums and a calendar. The maximum absolute amount difference was below $0.00000001. The hub uses real numbers, so retain original source decimals for invoice reconciliation.
 
 [Download a fillable review sheet](https://finopsbeacon.com/azure-bill-review.pdf) to record the outcome locally. For a team handoff, [see a fictional case in FinOps Beacon](https://finopsbeacon.com/demo?finding=vm&funnel=azure&utm_source=github&utm_medium=referral&utm_campaign=assessment_202612&utm_content=bill_check#workspace). FinOps Beacon publishes this independent MIT-licensed tool and offers a separate paid workspace. The query needs no Beacon account.
