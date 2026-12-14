@@ -36,6 +36,10 @@ The default comparison keeps signed usage. If the export includes `x_CostAllocat
 
 In [one public Microsoft sample](ALLOCATION.md), dropping only negative entries doubled a scale set’s apparent increase from $2.66 to $5.33. A [second check across 578 resources](ALLOCATION.md#a-second-check-across-578-resources) shows which weekly totals changed. A narrower scope can contain only one side of a transfer.
 
+## Does a spreadsheet give a different total?
+
+In Microsoft's public example, one week of usage on a machine learning workspace adds up to $37.99. Rounding each line to cents before summing gives $40.32 or $33.60, depending on the tie rule. [See the 672 charges that explain the difference and run the check](ROUNDING.md).
+
 ## Read the result
 
 | Question | How the tool handles it |
