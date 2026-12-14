@@ -4,7 +4,53 @@ Forty resources in Microsoft's public billing example have at least 14 usage row
 
 The problem is the grain of the data. One VM can have several charge lines on the same date. The second line on Tuesday tells us nothing about Wednesday.
 
-[Run the complete DuckDB query](coverage.sql) · [Try the Python notebook](FABRIC.md) · [See the allocation example](ALLOCATION.md)
+[Try the short DuckDB exercise](#predict-four-results-before-you-download-the-file) · [Full query](coverage.sql) · [Try the Python notebook](FABRIC.md) · [See the allocation example](ALLOCATION.md)
+
+## Predict four results before you download the file
+
+Run this query in [DuckDB](https://duckdb.org/docs/stable/clients/cli/overview). It uses only invented data. Four resources are due for review. Each recorded day before the change costs $1. Every recorded day afterwards costs $0.
+
+One resource has all 14 dates. Another has two meters on day +2 but no data on day +4. The third has no second week. The fourth is on the review list but absent from the export. **Which differences should the report show?**
+
+```sql
+WITH expected(id) AS (
+    VALUES ('complete'), ('gap'), ('first week only'), ('unseen')
+),
+days AS (
+    SELECT d FROM range(-7, 8) AS dates(d) WHERE d <> 0
+),
+charges AS (
+    SELECT id, d, CASE WHEN d < 0 THEN 1.00 ELSE 0.00 END AS amount
+    FROM expected CROSS JOIN days
+    WHERE id = 'complete'
+       OR (id = 'gap' AND d <> 4)
+       OR (id = 'first week only' AND d < 0)
+    UNION ALL
+    SELECT 'gap', 2, 0.00
+)
+SELECT id,
+       count(d) AS charge_rows,
+       count(DISTINCT d) AS dates_seen,
+       sum(amount) FILTER (WHERE d > 0) AS later_sum,
+       CASE WHEN count(DISTINCT d) = 14
+            THEN sum(amount) FILTER (WHERE d > 0)
+               - sum(amount) FILTER (WHERE d < 0)
+       END AS difference
+FROM expected LEFT JOIN charges USING (id)
+GROUP BY id
+ORDER BY id;
+```
+
+| id | charge_rows | dates_seen | later_sum | difference |
+| --- | ---: | ---: | ---: | ---: |
+| complete | 14 | 14 | 0.00 | −7.00 |
+| first week only | 7 | 7 | NULL | NULL |
+| gap | 14 | 13 | 0.00 | NULL |
+| unseen | 0 | 0 | NULL | NULL |
+
+The review list drives the left join. `count(d)` skips the null date for `unseen`. Try `count(*)` in its place and the unmatched resource appears to have one row.
+
+Now change `SELECT 'gap', 2, 0.00` to `SELECT 'gap', 4, 0.00`. The amounts and row count stay the same. The missing date is now present, so the difference changes from NULL to −7.00. In a real review, only add that zero if you have a record for it. The full query below tests the same rule against public data.
 
 ## Three different ways to display a zero
 
@@ -22,7 +68,7 @@ Removing `COALESCE` restores the distinction for the nine empty weeks. It does n
 
 ## Count dates in the expected windows
 
-For this sample, `offset_days` is the usage start date minus June 8. We first restrict the population to exactly 14 possible dates. Then we use a distinct count within each resource.
+The fragment below uses the `usage_rows` from [coverage.sql](coverage.sql). For this sample, `offset_days` is the usage start date minus June 8. We first restrict the population to exactly 14 possible dates. Then we use a distinct count within each resource.
 
 ```sql
 SELECT resource_key,
