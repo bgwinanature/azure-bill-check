@@ -11,3 +11,6 @@ __pycache__/
 .env*
 .DS_Store
 !examples/fictional.csv
+.ipynb_checkpoints/
+*.ipynb
+!azure-bill-check.ipynb

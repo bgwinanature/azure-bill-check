@@ -6,6 +6,8 @@ Did a VM resize show up on the bill? Compare daily usage charges for one Azure r
 
 **Already using Microsoft FinOps hubs?** [Run the KQL comparison in the Hub database](HUBS.md) or [try the standalone query](examples/finops-hubs-demo.kql). You can [check the connection using a fictional ID](HUBS.md#check-your-hub-connection-with-a-fictional-id) before entering a real one.
 
+**Need to check several changes?** The [Python notebook for Microsoft Fabric](FABRIC.md) reads a list of change dates and an Azure FOCUS export from a default lakehouse. Try it first with the embedded exercise. In a [public example with 637 resources](FABRIC.md#what-happened-in-a-public-export), 19 fully covered second weeks totalled zero and nine other resources had no second-week usage rows. The notebook keeps those cases separate.
+
 ## Try it in a minute
 
 Download the [source ZIP](https://github.com/bgwinanature/azure-bill-check/archive/refs/heads/main.zip), extract it and open a terminal in that folder. Inspect the single script before running it. Use Python 3.9 or later. On Windows, substitute `py` for `python3`.

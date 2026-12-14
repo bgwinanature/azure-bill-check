@@ -95,12 +95,16 @@ def digest(stream) -> bytes:
     return fingerprint.digest()
 
 
-def selected_rows(files: list[Path], target: str, require_rule: bool = False):
-    """Read one file at a time. Identical files are rejected, even if renamed."""
-    seen = set()
+def resource_key(target: str) -> str:
     key = target.strip().casefold()
     if not key or "\n" in key or "\r" in key or not key.startswith("/subscriptions/"):
         raise Incomplete("Provide exactly one full Azure resource ID starting with /subscriptions/.")
+    return key
+
+
+def resource_rows(files: list[Path], targets: set[str], require_rule: bool = False):
+    """Match normalized IDs in one CSV pass. Reject identical parts even if renamed."""
+    seen = set()
     for path in files:
         if not path.is_file():
             raise Incomplete("Expected regular, local CSV files.")
@@ -126,57 +130,81 @@ def selected_rows(files: list[Path], target: str, require_rule: bool = False):
                     continue
                 if len(row) != len(columns):
                     raise Incomplete("A CSV row does not match its header. Check file integrity.")
-                if row[positions[0]].strip().casefold() == key:
+                key = row[positions[0]].strip().casefold()
+                if key in targets:
                     # None means the field is absent. Empty means this row has no rule.
                     marker = None if rule_index is None else bool(row[rule_index].strip())
-                    yield tuple(row[i].strip() for i in positions[1:]) + (marker,)
+                    yield key, tuple(row[i].strip() for i in positions[1:]) + (marker,)
+
+
+def selected_rows(files: list[Path], target: str, require_rule: bool = False):
+    for _, row in resource_rows(files, {resource_key(target)}, require_rule):
+        yield row
+
+
+class DailyUsage:
+    """One resource and its own date window. Never hold the entire export."""
+    def __init__(self, window: Window, exclude_allocations: bool = False):
+        self.window = window
+        self.exclude_allocations = exclude_allocations
+        self.requested = set(window.before + window.after)
+        self.daily: dict[date, Decimal] = defaultdict(Decimal)
+        self.currency = None
+        self.included = self.excluded = self.negative = 0
+        self.allocated = self.unclassified = 0
+
+    def add(self, row):
+        start, end, category, correction, currency, amount, marker = row
+        if category != "Usage" or correction:
+            self.excluded += 1
+            return
+        start_day, end_day = midnight(start), midnight(end)
+        if end_day - start_day != DAY:
+            raise Incomplete("Each selected usage row must span exactly one UTC day.")
+        if start_day not in self.requested:
+            return
+        if not re.fullmatch("[A-Z]{3}", currency):
+            raise Incomplete("Expected a three-letter BillingCurrency.")
+        if self.currency is not None and self.currency != currency:
+            raise Incomplete("Mixed billing currencies. Choose one consistent export scope.")
+        self.currency = currency
+        charge = number(amount)
+        if marker is None:
+            self.unclassified += 1
+        elif marker:
+            self.allocated += 1
+            if self.exclude_allocations:
+                return
+        with localcontext() as context:
+            context.prec = 60
+            self.daily[start_day] += charge
+        self.included += 1
+        self.negative += int(charge < 0)
+
+    def finish(self) -> Review:
+        missing = sorted(self.requested.difference(self.daily))
+        if missing:
+            which = ", ".join(d.isoformat() for d in missing[:6])
+            suffix = " …" if len(missing) > 6 else ""
+            basis = " after removing allocations" if self.exclude_allocations else ""
+            unit = "day" if len(missing) == 1 else "days"
+            raise Incomplete(f"Missing usage{basis} on {len(missing)} {unit} — {which}{suffix}. "
+                             "Check the ID, scope and export parts. Missing days are unknown.")
+        with localcontext() as context:
+            context.prec = 60
+            before = sum((self.daily[d] for d in self.window.before), Decimal(0))
+            after = sum((self.daily[d] for d in self.window.after), Decimal(0))
+            return Review(self.window, self.currency, before, after, after - before,
+                          self.included, self.excluded, self.negative, self.allocated,
+                          self.unclassified, self.exclude_allocations)
 
 
 def compare(files: list[Path], target: str, change: date, days: int = 7,
             *, exclude_allocations: bool = False) -> Review:
-    window = Window.create(change, days)
-    requested = set(window.before + window.after)
-    daily: dict[date, Decimal] = defaultdict(Decimal)
-    currencies = set()
-    included = excluded = negative = allocated = unclassified = 0
-    with localcontext() as context:
-        context.prec = 60
-        rows = selected_rows(files, target, require_rule=exclude_allocations)
-        for start, end, category, correction, currency, amount, marker in rows:
-            if category != "Usage" or correction:
-                excluded += 1
-                continue
-            start_day, end_day = midnight(start), midnight(end)
-            if end_day - start_day != DAY:
-                raise Incomplete("Each selected usage row must span exactly one UTC day.")
-            if start_day not in requested:
-                continue
-            if not re.fullmatch("[A-Z]{3}", currency):
-                raise Incomplete("Expected a three-letter BillingCurrency.")
-            currencies.add(currency)
-            if len(currencies) > 1:
-                raise Incomplete("Mixed billing currencies. Choose one consistent export scope.")
-            charge = number(amount)
-            if marker is None:
-                unclassified += 1
-            elif marker:
-                allocated += 1
-                if exclude_allocations:
-                    continue
-            daily[start_day] += charge
-            included += 1
-            negative += int(charge < 0)
-        missing = sorted(requested.difference(daily))
-        if missing:
-            which = ", ".join(d.isoformat() for d in missing[:6])
-            suffix = " …" if len(missing) > 6 else ""
-            basis = " after removing allocations" if exclude_allocations else ""
-            raise Incomplete(f"Missing usage{basis} on {len(missing)} day(s) — {which}{suffix}. "
-                             "Check the ID, scope and export parts. Missing days are unknown.")
-        before = sum((daily[d] for d in window.before), Decimal(0))
-        after = sum((daily[d] for d in window.after), Decimal(0))
-        return Review(window, currencies.pop(), before, after, after - before,
-                      included, excluded, negative, allocated, unclassified, exclude_allocations)
+    usage = DailyUsage(Window.create(change, days), exclude_allocations)
+    for row in selected_rows(files, target, require_rule=exclude_allocations):
+        usage.add(row)
+    return usage.finish()
 
 
 def show(value: Decimal) -> str:
