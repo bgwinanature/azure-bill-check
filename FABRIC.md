@@ -55,6 +55,8 @@ exclude_allocations = False
 
 ## What happened in a public export
 
+[Check the date coverage with SQL](COVERAGE.md). Forty of the 59 held cases had at least 14 usage rows. Several lines on one day can conceal a missing date.
+
 We took the [Microsoft EA FOCUS 1.0 example](https://github.com/microsoft/finops-toolkit/blob/e4fdcd8c03f7de127ecccc71f62a1659590ad7db/src/open-data/dataset-examples/EA-Cost-FOCUS_1.0.csv). For a hypothetical June 8, 2024 change, we selected the 637 Azure resource IDs with USD usage on at least one day during June 1–7 or June 9–15. The date is an analytical cut only. We have no evidence those resources actually changed that day.
 
 | Check | Observation |
